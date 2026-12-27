@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Atividade, Refeicao, Treino, diaDaPlaca, somar, treinoNoDia } from './contas';
+import { Historico, juntar, juntarAtividades } from './juntar.mjs';
 
 const ler = <T>(chave: string, padrao: T): T => {
   try {
@@ -16,6 +17,7 @@ export interface Config {
   metaP: number;
   metaF: number;
   metaT: number; // treinos por semana
+  metasEm: number; // quando as metas mudaram
 }
 
 export interface Dia {
@@ -26,10 +28,10 @@ export interface Dia {
   atividade?: Atividade;
 }
 
-// Tudo o que fica guardado, só neste navegador
+// Tudo o que fica guardado neste navegador. Nuvem leva uma cópia para o Netlify
 @Injectable({ providedIn: 'root' })
 export class Dados {
-  readonly config = signal<Config>({ senha: '', codigo: '', metaP: 50, metaF: 25, metaT: 3, ...ler<Partial<Config>>('cfg', {}) });
+  readonly config = signal<Config>({ senha: '', codigo: '', metaP: 50, metaF: 25, metaT: 3, metasEm: 0, ...ler<Partial<Config>>('cfg', {}) });
   readonly refeicoes = signal<Refeicao[]>(ler('refeicoes', []));
   readonly nome = signal<string | null>(ler('pet', null));
   readonly aviso = signal('');
@@ -40,6 +42,10 @@ export class Dados {
   readonly roupa = signal<number[]>(ler('roupa', [-1, -1, -1, -1, -1, -1, 0]));
   readonly atualizado = signal<number | null>(ler('atualizado', null));
   private readonly ultimoTreino = signal<Treino | null>(ler('treino', null));
+  private readonly apagadas = signal<Record<string, number>>(ler('apagadas', {}));
+  // Contam mudanças feitas aqui, para Nuvem saber quando guardar
+  readonly edicoes = signal(0);
+  readonly leituras = signal(0);
   private readonly enviadas = signal(ler('enviadas', { dia: 0, n: 0 }));
 
   readonly deHoje = computed(() => this.refeicoes().filter((r) => diaDaPlaca(r.t) === this.dia()));
@@ -76,6 +82,7 @@ export class Dados {
 
   receberAtividade(porDia: Record<number, Atividade>, metaPassos: number, roupa: number[]) {
     this.juntarAtividades(porDia);
+    if (metaPassos !== this.metaPassos() || roupa.join() !== this.roupa().join()) this.leituras.update((n) => n + 1);
     this.metaPassos.set(metaPassos);
     guardar('metaPassos', metaPassos);
     if (roupa.join() !== this.roupa().join()) this.roupa.set(roupa);
@@ -84,20 +91,16 @@ export class Dados {
     guardar('atualizado', this.atualizado());
   }
 
-  // Fica sempre o maior valor: um pet novo começa do zero, mas o que a pessoa já fez no dia vale
   private juntarAtividades(porDia: Record<number, Atividade>) {
-    this.atividades.update((antes) => {
-      const depois = { ...antes };
-      for (const [d, a] of Object.entries(porDia)) {
-        const b = depois[+d];
-        depois[+d] = b ? { passos: Math.max(a.passos, b.passos), agua: Math.max(a.agua, b.agua), pausas: Math.max(a.pausas, b.pausas), foco: Math.max(a.foco, b.foco) } : a;
-      }
-      return depois;
-    });
-    guardar('atividades', this.atividades());
+    const depois = juntarAtividades(this.atividades(), porDia);
+    if (JSON.stringify(depois) === JSON.stringify(this.atividades())) return;
+    this.atividades.set(depois);
+    guardar('atividades', depois);
+    this.leituras.update((n) => n + 1);
   }
 
   receberTreino(t: Treino, dias: number[]) {
+    if (JSON.stringify(t) !== JSON.stringify(this.ultimoTreino())) this.leituras.update((n) => n + 1);
     this.ultimoTreino.set(t);
     guardar('treino', t);
     this.juntarTreinos(dias);
@@ -113,8 +116,10 @@ export class Dados {
   }
 
   mudarConfig(parte: Partial<Config>) {
-    this.config.update((c) => ({ ...c, ...parte }));
+    const metas = 'metaP' in parte || 'metaF' in parte || 'metaT' in parte;
+    this.config.update((c) => ({ ...c, ...parte, ...(metas && { metasEm: Date.now() }) }));
     guardar('cfg', this.config());
+    if (metas || 'senha' in parte) this.edicoes.update((n) => n + 1);
   }
 
   mudarNome(nome: string) {
@@ -127,8 +132,63 @@ export class Dados {
     guardar('enviadas', { dia, n });
   }
 
-  // Devolve false quando não coube. As miniaturas mais antigas saem primeiro; os números ficam
   salvarRefeicoes(lista: Refeicao[]): boolean {
+    const coube = this.gravarRefeicoes(lista);
+    this.edicoes.update((n) => n + 1);
+    return coube;
+  }
+
+  apagarRefeicao(id: string) {
+    this.apagadas.update((a) => ({ ...a, [id]: Date.now() }));
+    guardar('apagadas', this.apagadas());
+    this.salvarRefeicoes(this.refeicoes().filter((r) => r.id !== id));
+  }
+
+  marcarNaNuvem(ids: string[]) {
+    this.gravarRefeicoes(this.refeicoes().map((r) => (ids.includes(r.id) ? { ...r, nuvem: true } : r)));
+  }
+
+  historico(): Historico {
+    const { metaP, metaF, metaT, metasEm } = this.config(), em = this.atualizado();
+    return {
+      refeicoes: this.refeicoes().map((r) => ({ ...r, m: r.m ?? r.t })), apagadas: this.apagadas(), treinos: this.diasDeTreino(), atividades: this.atividades(),
+      metas: { metaP, metaF, metaT, m: metasEm },
+      gatinho: em ? { m: em, nome: this.nome(), metaPassos: this.metaPassos(), roupa: this.roupa(), treino: this.ultimoTreino() } : null,
+    };
+  }
+
+  // Junta com o que está aqui agora, que pode ter mudado durante o envio. Devolve se as refeições ou metas mudaram
+  juntarHistorico(nuvem: Historico): boolean {
+    const antes = this.historico(), h = juntar(nuvem, antes), semFoto = (x: Historico) => JSON.stringify([x.refeicoes.map(({ foto, ...r }) => r), x.metas]);
+    this.apagadas.set(h.apagadas);
+    guardar('apagadas', h.apagadas);
+    this.diasDeTreino.set(h.treinos);
+    guardar('treinos', h.treinos);
+    this.atividades.set(h.atividades);
+    guardar('atividades', h.atividades);
+    if (h.metas) {
+      const { m: metasEm, ...metas } = h.metas;
+      this.config.update((c) => ({ ...c, ...metas, metasEm }));
+      guardar('cfg', this.config());
+    }
+    const g = h.gatinho;
+    if (g && g.m !== antes.gatinho?.m) {
+      if (g.nome) this.mudarNome(g.nome);
+      this.metaPassos.set(g.metaPassos);
+      guardar('metaPassos', g.metaPassos);
+      this.roupa.set(g.roupa);
+      guardar('roupa', g.roupa);
+      this.ultimoTreino.set(g.treino);
+      guardar('treino', g.treino);
+      this.atualizado.set(g.m);
+      guardar('atualizado', g.m);
+    }
+    if (JSON.stringify(h.refeicoes) !== JSON.stringify(antes.refeicoes)) this.gravarRefeicoes(h.refeicoes);
+    return semFoto(h) !== semFoto(antes);
+  }
+
+  // Devolve false quando não coube. As miniaturas mais antigas saem primeiro; os números ficam
+  private gravarRefeicoes(lista: Refeicao[]): boolean {
     this.atualizarDia();
     lista = [...lista].sort((a, b) => a.t - b.t);
     for (let manter = 40; ; manter >>= 1) {
@@ -147,7 +207,7 @@ export class Dados {
   }
 
   copia(): string {
-    return JSON.stringify({ meals: this.refeicoes().map(({ foto, ...r }) => r), treinos: this.diasDeTreino(), atividades: this.atividades() });
+    return JSON.stringify({ meals: this.refeicoes().map(({ foto, nuvem, m, ...r }) => r), treinos: this.diasDeTreino(), atividades: this.atividades() });
   }
 
   // Junta uma cópia às refeições atuais. Lança erro se o texto não for uma cópia válida
@@ -157,7 +217,7 @@ export class Dados {
       r.itens.every((i) => typeof i.nome === 'string' && [i.g, i.p100, i.f100].every(Number.isFinite));
     const tenho = new Set(this.refeicoes().map((r) => r.id));
     const copia = JSON.parse(texto);
-    const novas = (copia.meals as Refeicao[]).filter((r) => valida(r) && !tenho.has(r.id));
+    const novas = (copia.meals as Refeicao[]).filter((r) => valida(r) && !tenho.has(r.id)).map((r) => ({ ...r, m: Date.now() }));
     this.salvarRefeicoes([...this.refeicoes(), ...novas]);
     if (Array.isArray(copia.treinos)) this.juntarTreinos(copia.treinos.filter(Number.isInteger));
     const atividades = Object.entries((copia.atividades ?? {}) as Record<number, Atividade>)

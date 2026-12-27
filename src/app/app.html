@@ -8,7 +8,7 @@
 </main>
 <p class="so-leitor" role="status">{{ dados.aviso() }}</p>
 
-<input #camera type="file" accept="image/*" capture="environment" hidden (change)="leu(camera)">
+<input #camera type="file" accept="image/*" hidden (change)="leu(camera)">
 <nav aria-label="Principal">
   <button type="button" aria-label="Hoje" [attr.aria-current]="agenda.aba() === 'dia' ? 'page' : null" (click)="ir('dia')"><app-icone nome="casa" /></button>
   <button type="button" aria-label="Semana" [attr.aria-current]="agenda.aba() === 'semana' ? 'page' : null" (click)="ir('semana')"><app-icone nome="barras" /></button>

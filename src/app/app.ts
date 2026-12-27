@@ -9,6 +9,7 @@ import { Gatinho } from './gatinho';
 import { Icone } from './icone';
 import { Foto, Ia } from './ia';
 import { Janelas } from './janelas';
+import { Nuvem } from './nuvem';
 import { PerguntaJanela } from './pergunta';
 import { PratoJanela } from './prato';
 import { SemanaTela } from './semana';
@@ -24,6 +25,7 @@ export class App {
   protected readonly gatinho = inject(Gatinho);
   protected readonly janelas = inject(Janelas);
   private readonly ia = inject(Ia);
+  private readonly nuvem = inject(Nuvem);
   protected readonly agenda = inject(Agenda);
   protected readonly lendo = signal(false);
   protected readonly titulos = { dia: 'Sua atividade', semana: 'Sua semana', academia: 'Academia' };
@@ -38,6 +40,7 @@ export class App {
     if (document.hidden) return;
     this.dados.atualizarDia();
     this.gatinho.sincronizar();
+    this.nuvem.agendar(0);
   }
 
   protected async leu(camera: HTMLInputElement) {

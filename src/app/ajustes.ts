@@ -3,6 +3,7 @@ import { Dados } from './dados';
 import { Gatinho } from './gatinho';
 import { Icone } from './icone';
 import { Janela } from './janela';
+import { Nuvem } from './nuvem';
 
 @Component({
   selector: 'app-ajustes',
@@ -19,9 +20,10 @@ import { Janela } from './janela';
       <hr>
       <label>Código do gatinho<input inputmode="numeric" maxlength="4" autocomplete="off" [value]="config().codigo" (change)="mudarTexto('codigo', $event)"></label>
       <label>Senha do app<input type="password" autocomplete="current-password" [value]="config().senha" (change)="mudarTexto('senha', $event)"></label>
+      <p class="nota" role="status">{{ nuvem.frase() }}</p>
       <hr>
       <p>Cópia do histórico</p>
-      <p class="nota">Ele fica só neste navegador. Guarde uma cópia nas Notas de vez em quando.</p>
+      <p class="nota">Com a senha do app ele já fica guardado no Netlify. Se quiser uma cópia sua, sem as fotos, use os botões abaixo.</p>
       <textarea #copia rows="3" aria-label="Cópia dos dados"></textarea>
       <p class="nota" role="status">{{ recado() }}</p>
       <div class="acoes">
@@ -36,6 +38,7 @@ export class Ajustes {
   readonly fechou = output<void>();
   private readonly dados = inject(Dados);
   private readonly gatinho = inject(Gatinho);
+  protected readonly nuvem = inject(Nuvem);
   protected readonly config = this.dados.config;
   protected readonly recado = signal('');
 

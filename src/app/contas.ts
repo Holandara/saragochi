@@ -11,7 +11,9 @@ export interface Refeicao {
   id: string;
   t: number;
   itens: Alimento[];
-  foto?: string;
+  m?: number; // quando foi editada; sem isso vale t
+  foto?: string; // miniatura guardada neste celular
+  nuvem?: boolean; // há miniatura no Netlify
 }
 
 // O que o aparelho conta em um dia
@@ -51,5 +53,7 @@ export const somar = (itens: Alimento[]) =>
 
 export const numero = (v: number) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
 
+// Data e hora locais no formato do campo datetime-local
+export const paraCampo = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 export const inteiro = (v: number) => Math.round(v).toLocaleString('pt-BR');
 export const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });

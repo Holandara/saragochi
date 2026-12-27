@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { Alimento, inteiro, numero, somar } from './contas';
+import { Alimento, inteiro, numero, paraCampo, somar } from './contas';
 import { Dados } from './dados';
 import { Gatinho } from './gatinho';
 import { Icone } from './icone';
@@ -27,6 +27,9 @@ export class PratoJanela implements OnInit {
   protected readonly inteiro = inteiro;
   private proximo = 0;
 
+  private quando = 0; // a foto pode ser da galeria, de outra hora ou dia
+  protected campoQuando = '';
+  protected readonly agora = paraCampo(Date.now());
   protected readonly linhas = signal<Linha[]>([]);
   protected readonly total = computed(() => somar(this.linhas().map((l) => l.item)));
   protected readonly temLidos = computed(() => this.linhas().some((l) => !l.item.manual));
@@ -35,6 +38,8 @@ export class PratoJanela implements OnInit {
   protected readonly podeSalvar = computed(() => this.prontos().length > 0);
 
   ngOnInit() {
+    this.quando = this.prato().antiga?.t ?? Date.now();
+    this.campoQuando = paraCampo(this.quando);
     this.linhas.set(this.prato().itens.map((i) => this.linha(i)));
   }
 
@@ -49,6 +54,12 @@ export class PratoJanela implements OnInit {
 
   protected mudar(id: number, parte: Partial<Alimento>) {
     this.linhas.update((l) => l.map((x) => (x.id === id ? { ...x, item: { ...x.item, ...parte } } : x)));
+  }
+
+  protected mudarQuando(e: Event) {
+    const campo = e.target as HTMLInputElement, t = new Date(campo.value).getTime();
+    if (Number.isFinite(t) && t > 0) this.quando = Math.min(t, Date.now());
+    campo.value = paraCampo(this.quando);
   }
 
   protected valor(e: Event) {
@@ -67,8 +78,8 @@ export class PratoJanela implements OnInit {
     if (!this.podeSalvar()) return;
     const itens = this.prontos(), { antiga, miniatura } = this.prato(), lista = this.dados.refeicoes();
     const coube = this.dados.salvarRefeicoes(antiga
-      ? lista.map((r) => (r.id === antiga.id ? { ...r, itens } : r))
-      : [...lista, { id: crypto.randomUUID(), t: Date.now(), itens, foto: miniatura }]);
+      ? lista.map((r) => (r.id === antiga.id ? { ...r, itens, t: this.quando, m: Date.now() } : r))
+      : [...lista, { id: crypto.randomUUID(), t: this.quando, m: Date.now(), itens, foto: miniatura }]);
     if (!antiga && coube) this.dados.aviso.set('Refeição anotada.');
     j.fechar();
     this.gatinho.sincronizar();
@@ -76,7 +87,7 @@ export class PratoJanela implements OnInit {
 
   protected apagar(j: Janela) {
     const id = this.prato().antiga?.id;
-    if (id) this.dados.salvarRefeicoes(this.dados.refeicoes().filter((r) => r.id !== id));
+    if (id) this.dados.apagarRefeicao(id);
     j.fechar();
     this.gatinho.sincronizar();
   }

@@ -115,3 +115,5 @@ label input{margin-top:4px}
 hr{border:0;border-top:var(--px) solid var(--lilac);margin:18px 0 14px}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:abre .16s steps(4)}@keyframes abre{from{transform:translateY(24px)}}}
 @media(max-width:359px){nav{gap:3px;padding:6px}nav button{width:50px;height:50px}nav .foto-tecla{width:60px}nav .foto-tecla svg{width:32px;height:32px}}
+/* No iPhone este campo ignora a largura se mantiver a aparência do sistema */
+input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}

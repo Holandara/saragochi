@@ -30,6 +30,7 @@
     </div>
   }
 
+  <label class="solto">Quando<input type="datetime-local" [value]="campoQuando" [max]="agora" (change)="mudarQuando($event)"></label>
   <div class="total" role="status">
     <div class="linha"><span>Proteína</span><span>{{ numero(total().p) }} g</span></div>
     <div class="linha"><span>Fibra</span><span>{{ numero(total().f) }} g</span></div>
