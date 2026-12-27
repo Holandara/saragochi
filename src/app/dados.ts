@@ -205,24 +205,4 @@ export class Dados {
       }
     }
   }
-
-  copia(): string {
-    return JSON.stringify({ meals: this.refeicoes().map(({ foto, nuvem, m, ...r }) => r), treinos: this.diasDeTreino(), atividades: this.atividades() });
-  }
-
-  // Junta uma cópia às refeições atuais. Lança erro se o texto não for uma cópia válida
-  restaurar(texto: string): number {
-    const valida = (r: Refeicao) =>
-      typeof r.id === 'string' && Number.isFinite(r.t) && Array.isArray(r.itens) &&
-      r.itens.every((i) => typeof i.nome === 'string' && [i.g, i.p100, i.f100].every(Number.isFinite));
-    const tenho = new Set(this.refeicoes().map((r) => r.id));
-    const copia = JSON.parse(texto);
-    const novas = (copia.meals as Refeicao[]).filter((r) => valida(r) && !tenho.has(r.id)).map((r) => ({ ...r, m: Date.now() }));
-    this.salvarRefeicoes([...this.refeicoes(), ...novas]);
-    if (Array.isArray(copia.treinos)) this.juntarTreinos(copia.treinos.filter(Number.isInteger));
-    const atividades = Object.entries((copia.atividades ?? {}) as Record<number, Atividade>)
-      .filter(([d, a]) => Number.isInteger(+d) && a && [a.passos, a.agua, a.pausas, a.foco].every(Number.isFinite));
-    this.juntarAtividades(Object.fromEntries(atividades));
-    return novas.length;
-  }
 }
