@@ -1,0 +1,26 @@
+<main>
+  <h1>{{ titulos[agenda.aba()] }}</h1>
+  @switch (agenda.aba()) {
+    @case ('dia') { <app-dia /> }
+    @case ('semana') { <app-semana /> }
+    @case ('academia') { <app-academia /> }
+  }
+</main>
+<p class="so-leitor" role="status">{{ dados.aviso() }}</p>
+
+<input #camera type="file" accept="image/*" capture="environment" hidden (change)="leu(camera)">
+<nav aria-label="Principal">
+  <button type="button" aria-label="Hoje" [attr.aria-current]="agenda.aba() === 'dia' ? 'page' : null" (click)="ir('dia')"><app-icone nome="casa" /></button>
+  <button type="button" aria-label="Semana" [attr.aria-current]="agenda.aba() === 'semana' ? 'page' : null" (click)="ir('semana')"><app-icone nome="barras" /></button>
+  <button type="button" class="foto-tecla" aria-label="Foto da refeição" [disabled]="lendo()" (click)="camera.click()"><app-icone nome="camera" /></button>
+  <button type="button" aria-label="Academia" [attr.aria-current]="agenda.aba() === 'academia' ? 'page' : null" (click)="ir('academia')"><app-icone nome="halter" /></button>
+  <button type="button" aria-label="Ajustes" (click)="janelas.abrir({ tipo: 'ajustes' })"><app-icone nome="engrenagem" /></button>
+</nav>
+
+@for (j of janelas.abertas(); track j) {
+  @switch (j.tipo) {
+    @case ('prato') { <app-prato [prato]="$any(j)" /> }
+    @case ('pergunta') { <app-pergunta [dados]="$any(j)" /> }
+    @case ('ajustes') { <app-ajustes (fechou)="janelas.fechar(j)" /> }
+  }
+}

@@ -1,0 +1,40 @@
+<app-calendario />
+
+<div class="fichas" role="group" aria-label="O que mostrar">
+  @for (m of medidas; track m.nome) {
+    <button type="button" [attr.aria-pressed]="qual() === $index" (click)="qual.set($index)">{{ m.nome }}</button>
+  }
+</div>
+
+@let g = grafico();
+<section class="cartao escuro" aria-labelledby="titulo-grafico">
+  <h2 id="titulo-grafico">{{ g.escolhido.valor === undefined ? '–' : inteiro(g.escolhido.valor) }} {{ medida().unidade }}</h2>
+  <p class="nota">{{ agenda.data(g.escolhido.dia) }}@if (g.media !== null) { · média da semana: {{ inteiro(g.media) }}}</p>
+  <div class="grafico">
+    @if (g.meta) { <div class="meta" [style.bottom.%]="g.linha"><span>meta {{ inteiro(g.meta) }}</span></div> }
+    @for (d of g.dias; track d.dia) {
+      <button type="button" [disabled]="d.futuro" [class.escolhido]="d.dia === agenda.dia()" (click)="agenda.escolher(d.dia)"
+        [attr.aria-label]="agenda.data(d.dia) + ': ' + (d.valor === undefined ? 'sem dados' : inteiro(d.valor) + ' ' + medida().unidade)">
+        <i [style.height.%]="d.altura" [style.background-color]="medida().cor"></i>
+      </button>
+    }
+  </div>
+  <div class="eixo" aria-hidden="true">@for (d of g.dias; track d.dia) { <span>{{ d.letra }}</span> }</div>
+</section>
+
+<section class="cartao branco" aria-labelledby="titulo-dias">
+  <h2 id="titulo-dias">Dias anteriores</h2>
+  <ul class="lista">
+    @for (d of anteriores(); track d.dia) {
+      <li><button type="button" class="anterior" (click)="abrir(d.dia)">
+        <span><b>{{ agenda.data(d.dia) }}</b><span class="nota">{{ frase(d) }}</span></span>
+        @if (d.treinou) { <app-icone nome="halter" /><span class="so-leitor">treinou</span> }
+        <app-icone class="seta" nome="seta" />
+      </button></li>
+    }
+  </ul>
+  @if (!passados().length) { <p class="nota">Seus dias vão aparecer aqui a partir de amanhã.</p> }
+  @if (passados().length > quantosDias()) {
+    <button type="button" class="tecla leve mais-dias" (click)="quantosDias.set(quantosDias() + 14)"><app-icone nome="mais" />Mostrar mais</button>
+  }
+</section>

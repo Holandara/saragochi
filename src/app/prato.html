@@ -1,0 +1,47 @@
+<app-janela #j [titulo]="prato().antiga ? 'Refeição' : 'O que vi no prato'" (fechou)="janelas.fechar(prato())">
+  @if (prato().foto; as foto) {
+    <img class="foto" [src]="foto" alt="Foto da refeição">
+  }
+  @if (prato().recado) {
+    <p>{{ prato().recado }}</p>
+  } @else {
+    <p class="nota">É uma estimativa. Ajuste as gramas se souber.</p>
+  }
+
+  @if (temLidos()) {
+    <div class="item titulo"><span>Alimento</span><span>Gramas</span></div>
+  }
+  @for (l of linhas(); track l.id) {
+    <div class="item" [class.manual]="l.item.manual">
+      <input [value]="l.inicial.nome" placeholder="Alimento" maxlength="40" aria-label="Alimento" (input)="mudar(l.id, { nome: texto($event) })">
+      @if (!l.item.manual) {
+        <input type="number" inputmode="decimal" min="0" step="any" [value]="l.inicial.g || ''" [attr.aria-label]="'Gramas de ' + l.item.nome" (input)="mudar(l.id, { g: valor($event) })">
+      }
+      <button type="button" class="tecla leve icone" [attr.aria-label]="'Tirar ' + (l.item.nome || 'item')" (click)="tirar(l.id)"><app-icone nome="fechar" /></button>
+      @if (l.item.manual) {
+        <div class="dupla tripla nota">
+          <label>Prot. (g)<input type="number" inputmode="decimal" min="0" step="any" [value]="l.inicial.p100 || ''" (input)="mudar(l.id, { p100: valor($event) })"></label>
+          <label>Fibra (g)<input type="number" inputmode="decimal" min="0" step="any" [value]="l.inicial.f100 || ''" (input)="mudar(l.id, { f100: valor($event) })"></label>
+          <label>Kcal<input type="number" inputmode="decimal" min="0" step="any" [value]="l.inicial.k100 || ''" (input)="mudar(l.id, { k100: valor($event) })"></label>
+        </div>
+      } @else {
+        <p class="nota">{{ proteina(l.item) }} g prot. · {{ fibra(l.item) }} g fibra@if (l.item.k100 !== undefined) { · {{ calorias(l.item) }} kcal}</p>
+      }
+    </div>
+  }
+
+  <div class="total" role="status">
+    <div class="linha"><span>Proteína</span><span>{{ numero(total().p) }} g</span></div>
+    <div class="linha"><span>Fibra</span><span>{{ numero(total().f) }} g</span></div>
+    <div class="linha"><span>Calorias</span><span>{{ inteiro(total().k) }} kcal</span></div>
+  </div>
+  <div class="acoes">
+    <button type="button" class="tecla leve" (click)="adicionar()"><app-icone nome="mais" />Alimento</button>
+    @if (prato().antiga) {
+      <button type="button" class="tecla leve" (click)="apagar(j)"><app-icone nome="lixo" />Apagar</button>
+    } @else {
+      <button type="button" class="tecla leve" (click)="j.fechar()">Descartar</button>
+    }
+    <button type="button" class="tecla salvar" [disabled]="!podeSalvar()" (click)="salvar(j)">Salvar</button>
+  </div>
+</app-janela>

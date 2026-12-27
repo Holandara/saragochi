@@ -1,0 +1,77 @@
+<app-calendario />
+
+<section class="cartao destaque">
+  <div>
+    <h2>{{ destaque().titulo }}</h2>
+    <p>{{ destaque().texto }}</p>
+    @if (dados.faltaEnviar() && gatinho.estado() !== 'ligado') { <p>Há refeição nova para enviar.</p> }
+    <button type="button" class="pilula" [class.on]="gatinho.estado() === 'ligado'" [disabled]="gatinho.estado() === 'procurando'" (click)="gatinho.conectar()">{{ ligacao() }}</button>
+    @if (quando()) { <small>{{ quando() }}</small> }
+  </div>
+  <app-gato />
+</section>
+@if (dados.aviso()) { <p class="aviso">{{ dados.aviso() }}</p> }
+
+@let r = agenda.resumo();
+@let a = r.atividade;
+<div class="grade">
+  <section class="cartao rosa">
+    <h3>Passos<app-icone nome="passos" /></h3>
+    <strong>{{ a ? inteiro(a.passos) : '–' }}</strong>
+    <p>de {{ inteiro(dados.metaPassos()) }}</p>
+    <div class="barra"><i [style.width.%]="agenda.metas()[0].fracao * 100"></i></div>
+  </section>
+  <section class="cartao azul">
+    <h3>Água<app-icone nome="gota" /></h3>
+    <strong>{{ a ? a.agua : '–' }}</strong>
+    <p>de 8 copos</p>
+    <div class="blocos">@for (cheio of blocos(a?.agua ?? 0, 8); track $index) { <i [class.cheio]="cheio"></i> }</div>
+  </section>
+  <section class="cartao lilas">
+    <h3>Estudo<app-icone nome="livro" /></h3>
+    <strong>{{ a ? a.foco : '–' }}</strong>
+    <p>de 3 blocos</p>
+    <div class="blocos">@for (cheio of blocos(a?.foco ?? 0, 3); track $index) { <i [class.cheio]="cheio"></i> }</div>
+  </section>
+  <section class="cartao creme">
+    <h3>Pausas<app-icone nome="raio" /></h3>
+    <strong>{{ a ? a.pausas : '–' }}</strong>
+    <p>de 4 ativas</p>
+    <div class="blocos">@for (cheio of blocos(a?.pausas ?? 0, 4); track $index) { <i [class.cheio]="cheio"></i> }</div>
+  </section>
+  <section class="cartao verde">
+    <h3>Academia<app-icone nome="halter" /></h3>
+    <strong class="palavra">{{ r.treinou ? 'Treinou!' : agenda.eHoje() ? 'Ainda não' : 'Sem treino' }}</strong>
+    @if (dados.treino(); as t) { <p>{{ t.semanas === 1 ? '1 semana na meta' : t.semanas + ' semanas seguidas' }}</p> }
+  </section>
+  <section class="cartao branco">
+    <h3>Calorias<app-icone nome="chama" /></h3>
+    <strong>{{ temCalorias() ? inteiro(r.total.k) : '–' }}</strong>
+    <p>kcal nas refeições</p>
+  </section>
+</div>
+
+<section class="cartao escuro produtividade" aria-labelledby="titulo-metas">
+  <div>
+    <h2 id="titulo-metas">Metas do dia</h2>
+    <dl>
+      @for (m of agenda.metas(); track m.nome) {
+        <div><i [style.background-color]="m.cor"></i><dt>{{ m.nome }}</dt><dd>{{ m.texto }}</dd></div>
+      }
+    </dl>
+  </div>
+  <app-rosca [metas]="agenda.metas()" [porcento]="agenda.porcento()" />
+</section>
+
+<section class="cartao branco" aria-labelledby="titulo-refeicoes">
+  <h2 id="titulo-refeicoes">Refeições</h2>
+  @if (r.refeicoes.length) {
+    <app-refeicoes [lista]="r.refeicoes" />
+    <div class="total">
+      <div class="linha"><span>Proteína</span><span>{{ inteiro(r.total.p) }} de {{ dados.config().metaP }} g</span></div>
+      <div class="linha"><span>Fibra</span><span>{{ inteiro(r.total.f) }} de {{ dados.config().metaF }} g</span></div>
+    </div>
+  } @else {
+    <p class="nota">{{ agenda.eHoje() ? 'Toque na câmera para anotar a primeira.' : 'Nenhuma refeição nesse dia.' }}</p>
+  }
+</section>
